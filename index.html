@@ -89,6 +89,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--pink);ba
 .vinfo p{margin:6px 0}
 .vlinks{font-size:13px}
 .vlinks a{color:var(--navy)}
+.whobar{margin-top:10px;border-radius:12px;padding:8px 12px;font-size:14px}
+.whobar.on{background:var(--green-l);color:#23733b}
+.whobar.off{background:#fff6d6;color:#8a5a00}
 
 header.hero{background:linear-gradient(135deg,#e6f0ff,#fff 55%,#ffe6ef)}
 .load{background:var(--navy-l);border-radius:12px;padding:10px 12px;margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
@@ -161,7 +164,7 @@ header.hero{background:linear-gradient(135deg,#e6f0ff,#fff 55%,#ffe6ef)}
     <div><label class="f" for="no">번호</label><input type="text" id="no" placeholder="예) 12" inputmode="numeric" data-save></div>
     <div><label class="f" for="name">이름</label><input type="text" id="name" placeholder="이름" data-save></div>
   </div>
-  <div class="load">📂 <span style="flex:1">2차시를 이 태블릿에서 했다면 관광지와 조사 내용을 불러올 수 있어요.</span><button class="btn navy sm" id="loadBtn">2차시 불러오기</button></div>
+  <div class="load">📂 <span style="flex:1">같은 태블릿에서 같은 반·번호로 2차시를 했다면 관광지와 조사 내용을 불러올 수 있어요.</span><button class="btn navy sm" id="loadBtn">2차시 불러오기</button></div>
   <label class="f">내가 소개할 관광지 3곳</label>
   <div class="picks" id="picks"></div>
 </section>
@@ -235,15 +238,53 @@ const embedURL=p=>`https://www.youtube-nocookie.com/embed/${p.vid}?start=0&end=$
 const watchURL=p=>`https://www.youtube.com/watch?v=${p.vid}`;
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2000);}
+/* ===== 학생별 저장 =====
+   반·번호를 입력하면 그 학생의 기록만 따로 저장해요.
+   지금 쓰는 학생 정보는 이 탭에만 기억(탭을 닫으면 초기화)되어,
+   같은 태블릿을 다음 반 학생이 써도 앞 학생의 기록이 보이지 않아요. */
+const WHO_KEY='jp6_who';
+const normWho=(c,n)=>{c=String(c||'').replace(/\s/g,'').replace(/반$/,'');n=String(n||'').replace(/\D/g,'').replace(/^0+/,'');return c&&n?`${c}-${n}`:'';};
+function getWho(){try{return sessionStorage.getItem(WHO_KEY)||'';}catch(e){return '';}}
+function setWho(w){try{w?sessionStorage.setItem(WHO_KEY,w):sessionStorage.removeItem(WHO_KEY);}catch(e){}}
 function makeStore(key,init){
-  let state=init;
-  try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s)state=Object.assign(init,s);}catch(e){}
+  const who=getWho();const k=who?`${key}__${who}`:null;
+  let state=JSON.parse(JSON.stringify(init));
+  if(k){try{const s=JSON.parse(localStorage.getItem(k)||'null')||legacyFor(key,who);if(s)state=Object.assign(state,s);}catch(e){}}
   let t;
-  return {get s(){return state},save(){clearTimeout(t);t=setTimeout(()=>{try{localStorage.setItem(key,JSON.stringify(state));const el=document.getElementById('saved');if(el)el.textContent='✔ 자동 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});}catch(e){}},300);},
-          clear(){try{localStorage.removeItem(key);}catch(e){}}};
+  return {key,who,get s(){return state},
+    save(){const el=document.getElementById('saved');
+      if(!k){if(el)el.textContent='💡 반과 번호를 먼저 입력해야 내 기록이 저장돼요.';return;}
+      clearTimeout(t);t=setTimeout(()=>{try{localStorage.setItem(k,JSON.stringify(state));if(el)el.textContent='✔ 자동 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});}catch(e){}},300);},
+    clear(){if(k){try{localStorage.removeItem(k);}catch(e){}}setWho('');}};
 }
-function readOther(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch(e){return null;}}
-function bindBasics(store){document.querySelectorAll('[data-save]').forEach(el=>{el.value=store.s.info[el.id]||'';el.addEventListener('input',()=>{store.s.info[el.id]=el.value;store.save();});});}
+/* 예전 방식(학생 구분 없이 저장)으로 남은 기록 중 반·번호가 같은 것만 이어받기 */
+function legacyFor(key,w){try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&o.info&&normWho(o.info.cls,o.info.no)===w)return o;}catch(e){}return null;}
+function readOther(key){const w=getWho();if(!w)return null;try{const o=JSON.parse(localStorage.getItem(`${key}__${w}`)||'null');
+  if(o&&Object.keys(o).some(k=>k!=='info'))return o;return legacyFor(key,w)||o;}catch(e){return null;}}
+function switchStudent(store,w){
+  const k=`${store.key}__${w}`;let exists=false;try{exists=!!localStorage.getItem(k);}catch(e){}
+  if(!exists){const old=legacyFor(store.key,w);if(old){try{localStorage.setItem(k,JSON.stringify(old));}catch(e){}setWho(w);location.reload();return;}
+    const i=store.s.info||{};
+    const data=store.who?{info:{cls:i.cls||'',no:i.no||'',name:i.name||''}}:store.s;   /* 처음 입력한 학생이면 지금까지 쓴 내용을 그대로 이어서 저장 */
+    try{localStorage.setItem(k,JSON.stringify(data));}catch(e){}}
+  setWho(w);location.reload();
+}
+function bindBasics(store){
+  if(store.who&&!(store.s.info.cls&&store.s.info.no)){ /* 이 차시 기록이 처음이면 반·번호·이름을 채워 줘요 */
+    const w=store.who,j=w.lastIndexOf('-');store.s.info.cls=w.slice(0,j);store.s.info.no=w.slice(j+1);
+    if(!store.s.info.name){for(const k of ['jp6_l1','jp6_l2','jp6_l3','jp6_l4']){const o=readOther(k);if(o&&o.info&&o.info.name){store.s.info.name=o.info.name;break;}}}
+    store.save();}
+  document.querySelectorAll('[data-save]').forEach(el=>{el.value=store.s.info[el.id]||'';el.addEventListener('input',()=>{store.s.info[el.id]=el.value;store.save();});});
+  ['cls','no'].forEach(id=>{const el=document.getElementById(id);if(!el)return;
+    el.addEventListener('change',()=>{const w=normWho(store.s.info.cls,store.s.info.no);if(w&&w!==store.who)switchStudent(store,w);});});
+  const anchor=document.getElementById('no')&&document.getElementById('no').closest('.grid3');
+  if(anchor){const bar=document.createElement('div');bar.className='whobar '+(store.who?'on':'off');
+    const [c,n]=(store.who||'').split('-').length>2?[store.who.slice(0,store.who.lastIndexOf('-')),store.who.slice(store.who.lastIndexOf('-')+1)]:(store.who||'').split('-');
+    bar.innerHTML=store.who?`✅ <b>${esc(c)}반 ${esc(n)}번</b>의 기록으로 저장하고 있어요. 내 반·번호가 아니면 고쳐 쓰세요.`
+      :'💡 <b>반과 번호를 먼저 입력</b>하세요. 입력하면 내 기록만 따로 저장되고, 지난 시간 기록도 불러올 수 있어요.';
+    anchor.insertAdjacentElement('afterend',bar);}
+  if(!store.who){const el=document.getElementById('saved');if(el)el.textContent='💡 반과 번호를 먼저 입력해야 내 기록이 저장돼요.';}
+}
 const info=(store,id)=>(store.s.info[id]||'').trim();
 async function saveImage(el,fname){
   if(typeof html2canvas==='undefined'){toast('이미지 기능을 불러오지 못했어요. 화면을 캡처해 주세요');return;}
@@ -281,8 +322,8 @@ const store=makeStore('jp6_l4',{info:{},mine:['','',''],res:[{},{},{}],b:[{},{},
 const S=()=>store.s;
 const B=i=>S().b[i]||(S().b[i]={});
 const LIM={intro:90};
-const PHOTO_KEY=i=>'jp6_l4_photo_'+i;
-function getPhoto(i){try{return localStorage.getItem(PHOTO_KEY(i))||'';}catch(e){return '';}}
+const PHOTO_KEY=i=>'jp6_l4_photo__'+getWho()+'_'+i;
+function getPhoto(i){if(!getWho())return '';try{return localStorage.getItem(PHOTO_KEY(i))||'';}catch(e){return '';}}
 const photos=[0,1,2].map(getPhoto);
 
 function renderPicks(){const box=document.getElementById('picks');box.innerHTML='';
@@ -333,7 +374,7 @@ function renderPanels(){const box=document.getElementById('pps');box.innerHTML='
     box.appendChild(d);});}
 function loadPhoto(file,i){const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
     const W=900,sc=Math.min(1,W/img.width);const c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    const url=c.toDataURL('image/jpeg',.82);photos[i]=url;try{localStorage.setItem(PHOTO_KEY(i),url);}catch(e){toast('사진은 넣었지만 저장 공간이 부족해 새로고침하면 사라져요');}
+    const url=c.toDataURL('image/jpeg',.82);photos[i]=url;if(!getWho())toast('반·번호를 먼저 입력해야 사진이 저장돼요');else try{localStorage.setItem(PHOTO_KEY(i),url);}catch(e){toast('사진은 넣었지만 저장 공간이 부족해 새로고침하면 사라져요');}
     renderPanels();renderBook();toast('사진을 넣었어요!');};img.src=r.result;};r.readAsDataURL(file);}
 
 function renderBook(){
@@ -347,7 +388,7 @@ function renderBook(){
   document.getElementById('book').innerHTML=`<div class="bk" id="bk"><header><div class="small">✈️ 나의 일본 여행 소책자</div><h3>${esc(info(store,'title'))||'<span class="empty" style="font-size:22px">(소책자 제목을 써 주세요)</span>'}</h3>
     <div class="by">${esc(info(store,'cls'))}반 ${esc(info(store,'no'))}번 ${esc(info(store,'name'))} · 내가 소개하는 일본 관광지 3곳</div></header>
     ${spots||'<p class="empty" style="text-align:center">관광지를 고르면 여기에 소책자가 만들어져요.</p>'}
-    <div class="end">いっしょに 行きましょう！</div>
+    <div class="end">いっしょに　行きましょう！</div>
     <footer><span>🤖 AI 활용: ${esc(info(store,'aiuse'))||'<span class="empty">(한 줄 쓰기)</span>'}</span><span>📷 사진 출처: ${esc(info(store,'photosrc'))||'<span class="empty">(출처 쓰기)</span>'}</span></footer></div>`;
 }
 const CHECKS=['관광지 3곳에 사진을 모두 넣었다.','AI가 쓴 내용을 내 조사 내용·교과서와 비교해 확인했다.','AI 글을 그대로 붙이지 않고 내 말로 고쳤다.','소개는 짧고 읽기 쉽게 2문장으로 썼다.','AI 활용 방법과 사진 출처를 적었다.'];
@@ -355,15 +396,15 @@ function renderChecks(){const b=document.getElementById('checks');b.innerHTML=CH
   b.querySelectorAll('[data-c]').forEach(x=>x.onchange=()=>{S().checks[x.dataset.c]=x.checked;store.save();});}
 
 document.getElementById('loadBtn').onclick=()=>{const l2=readOther('jp6_l2'),l1=readOther('jp6_l1');
-  const src=(l2&&l2.mine&&l2.mine.some(Boolean))?l2:(l1&&l1.mine?l1:null);
-  if(!src){toast('이 태블릿에서 2차시 기록을 찾지 못했어요. 직접 골라 주세요');return;}
+  const src=(l2&&l2.mine&&l2.mine.some(Boolean))?l2:(l1&&(l1.mine||[]).some(Boolean)?l1:null);
+  if(!src){toast('이 반·번호로 된 2차시 기록을 찾지 못했어요. 직접 골라 주세요');return;}
   ['cls','no','name'].forEach(id=>{const v=src.info&&src.info[id];if(v){S().info[id]=v;document.getElementById(id).value=v;}});
   S().mine=src.mine.slice(0,3);if(l2&&l2.f)S().res=l2.f.slice(0,3);store.save();renderAll();toast('조사 내용을 불러왔어요!');};
 document.getElementById('dl').onclick=()=>{
   if(!info(store,'name')){toast('이름을 먼저 써 주세요!');document.getElementById('name').focus();return;}
   const miss=CHECKS.filter((c,i)=>!S().checks[i]).length;if(miss){toast(`체크리스트 ${miss}개가 남았어요!`);return;}
   saveImage(document.getElementById('bk'),`6단원4차시_소책자_${info(store,'cls')}_${info(store,'no')}_${info(store,'name')}.png`);};
-document.getElementById('reset').onclick=()=>{if(confirm('입력한 내용과 사진을 모두 지울까요?')){store.clear();[0,1,2].forEach(i=>{try{localStorage.removeItem(PHOTO_KEY(i));}catch(e){}});location.reload();}};
+document.getElementById('reset').onclick=()=>{if(confirm('입력한 내용과 사진을 모두 지울까요?')){[0,1,2].forEach(i=>{try{localStorage.removeItem(PHOTO_KEY(i));}catch(e){}});store.clear();location.reload();}};
 function renderAll(){renderPicks();renderPrompt();renderTabs();renderPanels();renderBook();}
 bindBasics(store);['cls','no','name','title','aiuse','photosrc'].forEach(id=>document.getElementById(id).addEventListener('input',renderBook));
 renderAll();renderChecks();
