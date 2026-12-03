@@ -141,6 +141,24 @@ header.hero{background:linear-gradient(135deg,#e6f0ff,#fff 55%,#ffe6ef)}
 .c0{--c:#c9973a;--cl:#fff4dc}.c1{--c:#d2453b;--cl:#fde6e3}.c2{--c:#7c3fb0;--cl:#f1e8fa}
 .bk .end{text-align:center;font-family:'Noto Sans JP';font-weight:900;color:var(--pink);font-size:18px;margin:2px 0 8px}
 .bk footer{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);border-top:1px solid #eee;padding-top:6px}
+.rf{border:2px solid #f8d7b5;border-radius:16px;padding:12px 14px;margin-top:10px;background:#fffaf4}
+.rf .rh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rf .rh .e{font-size:26px}
+.rf .rh b{font-family:'Jua';font-weight:400;font-size:19px;color:var(--ink)}
+.rf .rh small{display:inline-block;background:#fff;border:1px solid #f8d7b5;border-radius:999px;padding:0 8px;font-size:12px;color:#b85f10;margin-left:4px}
+.rf .q{font-size:13px;color:var(--muted);margin:4px 0 6px}
+.rf .faces{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.rf .faces button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:3px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.rf .faces button.on{border-color:var(--orange);background:var(--orange-l);font-weight:700}
+.rf .cnt{font-size:12px;color:var(--muted);text-align:right}
+.rcard{width:100%;max-width:760px;margin-top:12px;box-sizing:border-box;background:#fff;border-radius:18px;padding:22px;border:3px solid var(--orange);font-family:'Noto Sans KR',sans-serif}
+.rcard .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px dashed #f8d7b5;padding-bottom:8px;margin-bottom:6px}
+.rcard .tt{font-family:'Jua';font-size:24px;color:var(--navy);line-height:1.2}
+.rcard .tt small{display:block;font-size:14px;color:var(--orange)}
+.rcard .it{border-radius:12px;background:#fffaf4;padding:8px 12px;margin-top:8px}
+.rcard .it h4{margin:0;font-family:'Jua';font-weight:400;font-size:17px;display:flex;justify-content:space-between}
+.rcard .it p{margin:4px 0 0;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:keep-all}
+.rcard .it p.empty{color:#bbb}
 .ck{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px;cursor:pointer}
 .ck input{width:20px;height:20px}
 </style>
@@ -200,6 +218,14 @@ header.hero{background:linear-gradient(135deg,#e6f0ff,#fff 55%,#ffe6ef)}
   <div id="checks"></div>
   <div class="btnrow"><button class="btn green" id="dl">🖼️ 소책자 이미지로 저장</button></div>
   <div class="hint" style="background:var(--green-l)">📌 저장한 이미지를 <b>패들렛 내 이름 칸</b>에 올려 친구들과 공유해요!</div>
+</section>
+
+<section class="step s-orange">
+  <div class="step-h"><div class="num">4</div><div><h2>활동 소감 쓰기</h2><p>'일본문화 관광명소' 수업 4차시를 돌아보며, 활동마다 느낀 점을 솔직하게 써요.</p></div></div>
+  <div id="refl"></div>
+  <div class="btnrow"><button class="btn" id="rdl" style="background:var(--orange);box-shadow:0 3px 0 #b85f10">📝 소감 카드 이미지로 저장</button></div>
+  <div class="hint">📌 소감 카드도 <b>패들렛 내 이름 칸</b>에 함께 올려요.</div>
+  <div id="rcardWrap"></div>
   <div class="saved" id="saved">입력한 내용은 이 기기에 자동 저장돼요.</div>
   <div class="btnrow" style="justify-content:flex-end"><button class="btn ghost sm" id="reset">🗑️ 모두 지우기</button></div>
 </section>
@@ -405,9 +431,33 @@ document.getElementById('dl').onclick=()=>{
   const miss=CHECKS.filter((c,i)=>!S().checks[i]).length;if(miss){toast(`체크리스트 ${miss}개가 남았어요!`);return;}
   saveImage(document.getElementById('bk'),`6단원4차시_소책자_${info(store,'cls')}_${info(store,'no')}_${info(store,'name')}.png`);};
 document.getElementById('reset').onclick=()=>{if(confirm('입력한 내용과 사진을 모두 지울까요?')){[0,1,2].forEach(i=>{try{localStorage.removeItem(PHOTO_KEY(i));}catch(e){}});store.clear();location.reload();}};
+/* 활동 소감 */
+const REFL=[['🗾','관광지 선정','1차시','짝과 겹치지 않게 관광지를 고르면서 어떤 점이 즐겁거나 어려웠나요?'],
+ ['🔎','관광지 자료 조사','2차시','자료를 찾으며 새롭게 알게 된 점이나 느낀 점은 무엇인가요?'],
+ ['🎙️','관광지 설명하기','3차시','짝과 묻고 답하며 가이드처럼 설명해 보니 어땠나요?'],
+ ['📖','소책자 만들기','4차시','AI와 함께 소책자를 만들며 느낀 점은 무엇인가요?']];
+const RFACE=[['😀','재미있었어요'],['🙂','보통이에요'],['😥','어려웠어요']];
+const R=i=>{S().refl=S().refl||{};return S().refl[i]||(S().refl[i]={});};
+function renderRefl(){const box=document.getElementById('refl');box.innerHTML='';
+  REFL.forEach(([e,t,l,q],i)=>{const r=R(i);const d=document.createElement('div');d.className='rf';
+    d.innerHTML=`<div class="rh"><span class="e">${e}</span><b>${t}<small>${l}</small></b></div><div class="q">${q}</div>
+      <div class="faces">${RFACE.map(([f,ft],j)=>`<button data-f="${j}" class="${r.face===j?'on':''}">${f} ${ft}</button>`).join('')}</div>
+      <textarea data-t maxlength="200">${esc(r.text)}</textarea><div class="cnt">${(r.text||'').length} / 200자</div>`;
+    d.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{R(i).face=+b.dataset.f;store.save();d.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));});
+    const ta=d.querySelector('[data-t]');ta.oninput=()=>{R(i).text=ta.value;d.querySelector('.cnt').textContent=`${ta.value.length} / 200자`;store.save();};
+    box.appendChild(d);});}
+document.getElementById('rdl').onclick=()=>{
+  if(!info(store,'name')){toast('이름을 먼저 써 주세요!');document.getElementById('name').focus();return;}
+  const empty=REFL.filter((x,i)=>!(R(i).text||'').trim()).length;if(empty){toast(`아직 쓰지 않은 소감이 ${empty}개 있어요!`);return;}
+  const items=REFL.map(([e,t,l],i)=>{const r=R(i);return `<div class="it"><h4><span>${e} ${t} <span style="font-size:13px;color:var(--muted)">(${l})</span></span><span>${r.face!=null?RFACE[r.face][0]+' '+RFACE[r.face][1]:''}</span></h4><p>${esc(r.text)}</p></div>`;}).join('');
+  const w=document.getElementById('rcardWrap');
+  w.innerHTML=`<div class="rcard" id="rcard"><div class="top"><div class="tt"><small>6단원 일본문화 관광명소 · 활동 소감</small>📝 나의 활동 돌아보기</div>
+    <div style="text-align:right;font-size:15px"><b>${esc(info(store,'cls'))}반 ${esc(info(store,'no'))}번 ${esc(info(store,'name'))}</b></div></div>${items}</div>`;
+  document.getElementById('rcard').scrollIntoView({behavior:'smooth',block:'start'});
+  saveImage(document.getElementById('rcard'),`6단원_활동소감_${info(store,'cls')}_${info(store,'no')}_${info(store,'name')}.png`);};
 function renderAll(){renderPicks();renderPrompt();renderTabs();renderPanels();renderBook();}
 bindBasics(store);['cls','no','name','title','aiuse','photosrc'].forEach(id=>document.getElementById(id).addEventListener('input',renderBook));
-renderAll();renderChecks();
+renderAll();renderChecks();renderRefl();
 </script>
 </body>
 </html>
